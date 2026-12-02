@@ -1,8 +1,8 @@
-import { Elysia } from "elysia";
-
+import { eq } from "drizzle-orm";
+import { Elysia,t } from "elysia";
 import { db } from "@/db";
-import { products } from "@/db/schema";
 
+import { products } from "@/db/schema";
 // เลือกเฉพาะคอลัมน์ที่หน้าร้านใช้ ให้ JSON หน้าตาตรงกับ type Product ใน lib/types.ts
 const productColumns = {
   id: products.id,
@@ -15,5 +15,25 @@ const productColumns = {
 };
 
 export const productRoutes = new Elysia({ prefix: "/products" }).get("/", () =>
-  db.select(productColumns).from(products).orderBy(products.id),
-);
+  db.select(productColumns).from(products).orderBy(products.id))
+.get(
+    "/:id",
+    async ({ params, status }) => {
+      
+      
+      const [product] = await db
+      .select(productColumns)
+      .from(products)
+      .where(eq(products.id, params.id));
+
+      if (!product) return status(404, { error: "ไม่พบสินค้า" });
+
+
+      return product;
+    },
+    {
+      // URL เป็นข้อความเสมอ Elysia แปลงเป็นตัวเลขให้ และตรวจว่าเป็นจำนวนเต็มที่อยู่ในช่วงของคอลัมน์ integer
+      // ถ้าไม่ผ่าน (abc, 1.5, 0, เลขยาวเกิน) Elysia ตอบ 422 เองก่อนถึงโค้ดเรา — ไม่งั้น database จะพังเป็น 500
+      params: t.Object({ id: t.Integer({ minimum: 1, maximum: 2147483647 }) }),
+    },
+  );
